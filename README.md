@@ -10,6 +10,7 @@
 📥 TokIn 250kt  📤 TokOut 1500  💾 Cache 30%
 📊 ctx 65%  ██████░░░░
 ```
+<img width="780" height="111" alt="image" src="https://github.com/user-attachments/assets/9a38c734-080a-4d88-bfe0-130c02ddcdaa" />
 
 ## 4 行布局
 
