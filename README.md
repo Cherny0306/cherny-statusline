@@ -11,6 +11,7 @@
 📊 ctx 65%  ██████░░░░
 📡 Streaming ▰▰▰▰▰▱▱▱▱▱▱▱▱▱ 5 blk
 ```
+<img width="780" height="111" alt="image" src="https://github.com/user-attachments/assets/9a38c734-080a-4d88-bfe0-130c02ddcdaa" />
 
 > 第 5 行是**实时生成进度**：助手回复期间随 `MessageDisplay` 批次增长，回复完成后回到 `✅ Ready`。详见下文「实时进度指示」。
 
