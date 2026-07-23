@@ -1,2 +1,8 @@
 # Runtime token usage cache — personal data, do not commit
 stats-cache.json
+
+# Git query cache (written next to the script at runtime)
+git-cache.txt
+
+# Python bytecode
+__pycache__/
