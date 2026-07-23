@@ -13,6 +13,21 @@
   "statusLine": {
     "type": "command",
     "command": "python3 ~/.claude/statusline.sh",
-    "padding": 2
+    "padding": 2,
+    "refreshInterval": 1
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      { "matcher": "", "hooks": [ { "type": "command", "command": "python3 ~/.claude/progress-hook.py thinking" } ] }
+    ],
+    "MessageDisplay": [
+      { "matcher": "", "hooks": [ { "type": "command", "command": "python3 ~/.claude/progress-hook.py streaming" } ] }
+    ],
+    "Stop": [
+      { "matcher": "", "hooks": [ { "type": "command", "command": "python3 ~/.claude/progress-hook.py idle" } ] }
+    ],
+    "StopFailure": [
+      { "matcher": "", "hooks": [ { "type": "command", "command": "python3 ~/.claude/progress-hook.py idle" } ] }
+    ]
   }
 }

@@ -36,6 +36,11 @@ $_IC_CAH = [char]::ConvertFromUtf32(0x1F4BE)
 $_IC_CTX = [char]::ConvertFromUtf32(0x1F4CA)
 $_BAR_F = [string][char]0x2588
 $_BAR_E = [string][char]0x2591
+# Live progress bar chars (▰▱) + spinner + state file
+$_PRG_F  = [string][char]0x25B0
+$_PRG_E  = [string][char]0x25B1
+$_SPIN   = @('⠋','⠙','⠹','⠸','⠼','⠴','⠦','⠧','⠇','⠏')
+$_STATEF = "$env:USERPROFILE\.claude\.progress-state.json"
 
 # Helpers
 function _FmtTok($n) {
@@ -69,6 +74,38 @@ function _BarCol($pct) {
     if ($pct -ge 90) { return "$_ESC[31;3m" }
     if ($pct -ge 70) { return "$_ESC[33;3m" }
     return "$_ESC[32;3m"
+}
+
+# ── Live streaming indicator ──
+# progress-hook.py writes a per-session phase to $_STATEF; read it here.
+function _ReadProgress($sid) {
+    try {
+        if ((Test-Path $_STATEF) -and $sid) {
+            $st = Get-Content $_STATEF -Raw -Encoding UTF8 | ConvertFrom-Json
+            $e = $st.$sid
+            if ($e -and $e.phase) { return $e }
+        }
+    } catch {}
+    return $null
+}
+function _ProgressLine($sid, [int]$w=14) {
+    $e = _ReadProgress $sid
+    $phase = if ($e) { $e.phase } else { $null }
+    if ($phase -eq "streaming") {
+        $b = [int]$e.batches
+        $f = [math]::Max(0, [math]::Min($w, $b))
+        $bar = ($_PRG_F * $f) + ($_PRG_E * ($w - $f))
+        return "$_ESC[96m📡 Streaming$_RST $_ESC[36m$bar$_RST $_ESC[90m$b blk$_RST"
+    }
+    if ($phase -eq "thinking") {
+        $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+        $elapsed = $now - [int64][double]$e.submit_ts
+        $spin = $_SPIN[[int]$elapsed % $_SPIN.Count]
+        $bar = $_PRG_E * $w
+        return "$_ESC[94m💭 $spin Thinking$_RST $_ESC[34m$bar$_RST"
+    }
+    $bar = $_PRG_E * $w
+    return "$_ESC[90m✅ Ready$_RST $_ESC[90m$bar$_RST"
 }
 
 # ── Git (5s cache) ──
@@ -154,6 +191,7 @@ $dir   = if ($data.workspace.current_dir) { $data.workspace.current_dir }
 $cv    = if ($data.cost.total_cost_usd)       { [double]$data.cost.total_cost_usd } else { 0 }
 $dms   = if ($data.cost.total_duration_ms)     { [int64]$data.cost.total_duration_ms } else { 0 }
 $cp    = if ($data.context_window.used_percentage) { [int][double]$data.context_window.used_percentage } else { 0 }
+$sid   = if ($data.session_id) { $data.session_id } else { "" }
 $ti    = if ($data.context_window.total_input_tokens)  { [int64]$data.context_window.total_input_tokens } else { 0 }
 $to    = if ($data.context_window.total_output_tokens) { [int64]$data.context_window.total_output_tokens } else { 0 }
 
@@ -214,5 +252,8 @@ $bf = [math]::Max(0, [math]::Min(10, [math]::Round($cp / 100 * 10)))
 $bar = ($_BAR_F * $bf) + ($_BAR_E * (10 - $bf))
 $bcol = if ($cp -ge 90) { "$_ESC[31m" } elseif ($cp -ge 70) { "$_ESC[33m" } else { "$_ESC[32m" }
 $out += "$_CTX$_IC_CTX $_CTXt ctx $_CTXt${cp}%$_RST  ${bcol}${bar}$_RST"
+
+# Line 5: live Progress (▰▱) — animates while the assistant responds
+$out += "`n" + (_ProgressLine $sid)
 
 [Console]::Write($out)

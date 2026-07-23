@@ -83,6 +83,51 @@ def bar_color(pct):
     return GREEN
 
 
+# ── Live streaming indicator ──
+# The hook (progress-hook.py) writes a per-session phase to
+# ~/.claude/.progress-state.json. We read it here to render a real progress
+# bar that animates while the assistant responds.
+SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+_PROGRESS_FILE = os.path.join(os.path.expanduser("~"), ".claude", ".progress-state.json")
+
+
+def read_progress(session_id):
+    try:
+        with open(_PROGRESS_FILE, "r", encoding="utf-8") as f:
+            st = json.load(f)
+        if isinstance(st, dict) and session_id and session_id in st:
+            e = st[session_id]
+            if isinstance(e, dict):
+                return e
+    except Exception:
+        pass
+    return None
+
+
+def progress_line(session_id, width=14):
+    """Render the live Progress bar (▰▱) based on the current generation phase."""
+    e = read_progress(session_id)
+    phase = e.get("phase") if e else None
+    full, empty = '▰', '▱'
+
+    if phase == "streaming":
+        batches = int(e.get("batches", 0) or 0)
+        filled = max(0, min(width, batches))
+        bar = full * filled + empty * (width - filled)
+        return (f"{CYAN_B}📡 Streaming{RESET} {CYAN}{bar}{RESET} "
+                f"{GRAY}{batches} blk{RESET}")
+
+    if phase == "thinking":
+        elapsed = time.time() - float(e.get("submit_ts", time.time()))
+        spin = SPINNER[int(elapsed) % len(SPINNER)]
+        bar = empty * width
+        return f"{BLUE_B}💭 {spin} Thinking{RESET} {BLUE}{bar}{RESET}"
+
+    # idle / unknown
+    bar = empty * width
+    return f"{GRAY}✅ Ready{RESET} {GRAY}{bar}{RESET}"
+
+
 def git_info(cache_file, max_age=5):
     try:
         if os.path.exists(cache_file):
@@ -155,6 +200,7 @@ def main():
     total_in = get(data, "context_window", "total_input_tokens", default=0) or 0
     total_out = get(data, "context_window", "total_output_tokens", default=0) or 0
     ctx_total = get(data, "context_window", "context_window_size", default=200000) or 200000
+    session_id = get(data, "session_id", default="")
 
     # Cache
     usage = get(data, "context_window", "current_usage", default={}) or {}
@@ -290,11 +336,17 @@ def main():
     ctx_color = bar_color(ctx_pct)
     line4 = f"{WHITE}📊 ctx{RESET} {ctx_color}{ctx_bar}{RESET} {ctx_pct}%"
 
+    # ═══════════════════════════════════════════
+    # Line 5: Live Progress (▰▱) — animates while the assistant responds
+    # ═══════════════════════════════════════════
+    line5 = progress_line(session_id)
+
     # ── Output ──
     sys.stdout.write(line1 + "\n")
     sys.stdout.write(line2 + "\n")
     sys.stdout.write(line3 + "\n")
     sys.stdout.write(line4 + "\n")
+    sys.stdout.write(line5 + "\n")
 
 
 if __name__ == "__main__":
